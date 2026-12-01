@@ -92,6 +92,7 @@ A replacement that covers only part of a ruby, tate-chu-yoko or emphasis mark re
 | --- | --- | --- |
 | Typesetting | Font family (CSS `font-family`) | Hiragino Mincho ProN, Yu Mincho, Noto Serif JP, Noto Serif CJK JP, serif |
 | Typesetting | Font size (px) | 20 |
+| Typesetting | Paper: plain, or manuscript paper with 20 lines of 20 characters to a sheet | Plain |
 | Typesetting | Line breaking (CSS `line-break`: strict, normal, loose, anywhere) | Strict |
 | Headings | Font of large, mid and small headings (CSS `font-family`; empty uses the font of the text) | Empty |
 | Headings | Size of large, mid and small headings, as a multiple of the font size (1 to 3) | 1.5, 1.3, 1.1 |

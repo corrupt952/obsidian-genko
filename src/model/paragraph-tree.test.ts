@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { Manuscript, ModelError } from "./manuscript";
+import { paperLines } from "./manuscript-paper";
 import type { Operation } from "./operations";
 import { makeParagraph, setSource, type Paragraph } from "./paragraph";
 import { ParagraphTree, type TreeNode } from "./paragraph-tree";
@@ -19,7 +20,9 @@ function randomGenerator(seed: number): () => number {
 function randomSource(next: () => number): string {
   const roll = next();
   if (roll < 0.2) return "";
-  if (roll < 0.4) return "東京《とうきょう》へ";
+  if (roll < 0.35) return "東京《とうきょう》へ";
+  if (roll < 0.4) return "序章［＃「序章」は中見出し］";
+  if (roll < 0.5) return "い".repeat(15 + Math.floor(next() * 60));
   return "あ".repeat(1 + Math.floor(next() * 12));
 }
 
@@ -45,6 +48,7 @@ function expectSoundTree(manuscript: Manuscript): void {
             source: paragraph.source.length + 1,
             view: paragraph.viewLength,
             width: paragraph.layoutWidth,
+            lines: paperLines(paragraph.viewLength, paragraph.heading),
           }))
         : node.children;
       expect({
@@ -52,11 +56,13 @@ function expectSoundTree(manuscript: Manuscript): void {
         source: node.source,
         view: node.view,
         width: node.width,
+        lines: node.lines,
       }).toEqual({
         count: parts.reduce((sum, part) => sum + part.count, 0),
         source: parts.reduce((sum, part) => sum + part.source, 0),
         view: parts.reduce((sum, part) => sum + part.view, 0),
         width: parts.reduce((sum, part) => sum + part.width, 0),
+        lines: parts.reduce((sum, part) => sum + part.lines, 0),
       });
     }
     if (level.length === 1) break;
@@ -239,7 +245,12 @@ describe("ParagraphTree", () => {
       const oldLength = edited.source.length;
       const oldViewLength = edited.viewLength;
       setSource(edited, "長くなった段落");
-      tree.didResize(edited, edited.source.length - oldLength, edited.viewLength - oldViewLength);
+      tree.didResize(
+        edited,
+        edited.source.length - oldLength,
+        edited.viewLength - oldViewLength,
+        0,
+      );
       expect(lookUp(paragraphs[300])).toEqual(scan(paragraphs[300]));
     });
 

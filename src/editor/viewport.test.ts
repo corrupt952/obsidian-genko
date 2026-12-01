@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { Manuscript } from "../model/manuscript";
 import { PARAGRAPH_ID_ATTRIBUTE } from "./render";
-import { GAP_CLASS, Viewport } from "./viewport";
+import { GAP_CLASS, SHEET_CLASS, Viewport } from "./viewport";
 
 function setup(lines: number) {
   const scrollArea = document.createElement("div");
@@ -108,6 +108,38 @@ describe("Viewport", () => {
     manuscript.apply({ operations: [{ type: "join", id: 10, nextId: 100 }], origin: "input" });
     viewport.sync();
     expect(gapWidths()).toEqual(["480px", "440px"]);
+  });
+
+  it("widens the spacers by the margins and spines of manuscript paper", () => {
+    const { manuscript, viewport, editorElement } = setup(100);
+    viewport.setPaper(20);
+    viewport.load(manuscript, 50, 2);
+    const gapWidths = Array.from(editorElement.querySelectorAll<HTMLElement>(`.${GAP_CLASS}`)).map(
+      (gap) => gap.style.getPropertyValue("--genko-gap-width"),
+    );
+    const line = 40;
+    const period = 26 * line;
+    const before = 2 * period + 2 * line + 8 * line;
+    const after = 4 * period + 2 * line + 21 * line - (2 * period + 2 * line + 14 * line);
+    expect(gapWidths).toEqual([`${before}px`, `${after}px`]);
+  });
+
+  it("lays the sheets of manuscript paper in view, and takes them away", () => {
+    const { manuscript, viewport, scrollArea } = setup(200);
+    Object.defineProperty(scrollArea, "clientWidth", { value: 900, configurable: true });
+    viewport.setPaper(20);
+    viewport.load(manuscript, 0, 10);
+    const pages = () =>
+      Array.from(scrollArea.querySelectorAll<HTMLElement>(`.${SHEET_CLASS}`)).map(
+        (sheet) => sheet.dataset.page,
+      );
+    expect(pages()).toEqual(["1", "2"]);
+    scrollArea.scrollLeft -= 3 * 26 * 40;
+    viewport.didScroll();
+    expect(pages()).toEqual(["3", "4", "5"]);
+    viewport.setPaper(null);
+    viewport.typesettingChanged();
+    expect(pages()).toEqual([]);
   });
 
   it("leaves frozen (composing) paragraphs untouched", () => {

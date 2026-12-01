@@ -1,4 +1,5 @@
 import type { HeadingLevel } from "../aozora/heading";
+import { paperLength, paperLines, type PaperLength } from "./manuscript-paper";
 import type { AppliedOperation, ModelPosition, ModelSelection, Operation } from "./operations";
 import { makeParagraph, setSource, type Paragraph } from "./paragraph";
 import { ParagraphTree } from "./paragraph-tree";
@@ -112,6 +113,13 @@ export class Manuscript {
 
   totalViewLength(): number {
     return this.tree.totalView;
+  }
+
+  // A last line without text is the end of the file, not a line on the paper.
+  paperLength(): PaperLength {
+    if (this.tree.totalView === 0) return paperLength(0);
+    const last = this.paragraphs[this.paragraphs.length - 1];
+    return paperLength(this.tree.totalLines - (last.viewLength === 0 ? 1 : 0));
   }
 
   totalWidth(): number {
@@ -343,12 +351,14 @@ export class Manuscript {
   private rewrite(paragraph: Paragraph, source: string): void {
     const oldSourceLength = paragraph.source.length;
     const oldViewLength = paragraph.viewLength;
+    const oldLines = paperLines(oldViewLength, paragraph.heading);
     setSource(paragraph, source);
     this.unmeasured.add(paragraph);
     const sourceDelta = source.length - oldSourceLength;
     const viewDelta = paragraph.viewLength - oldViewLength;
-    if (sourceDelta !== 0 || viewDelta !== 0)
-      this.tree.didResize(paragraph, sourceDelta, viewDelta);
+    const linesDelta = paperLines(paragraph.viewLength, paragraph.heading) - oldLines;
+    if (sourceDelta !== 0 || viewDelta !== 0 || linesDelta !== 0)
+      this.tree.didResize(paragraph, sourceDelta, viewDelta, linesDelta);
   }
 
   private insertAt(index: number, added: Paragraph[]): void {

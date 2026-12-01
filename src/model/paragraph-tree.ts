@@ -1,3 +1,4 @@
+import { paperLines } from "./manuscript-paper";
 import type { Paragraph } from "./paragraph";
 
 const MAX_ITEMS = 32;
@@ -12,6 +13,7 @@ export class TreeNode {
   source = 0;
   view = 0;
   width = 0;
+  lines = 0;
 }
 
 function leafOf(paragraphs: Paragraph[]): TreeNode {
@@ -30,18 +32,21 @@ function fillLeaf(leaf: TreeNode, paragraphs: Paragraph[]): void {
   let source = 0;
   let view = 0;
   let width = 0;
+  let lines = 0;
   for (let k = 0; k < paragraphs.length; k++) {
     const paragraph = paragraphs[k];
     paragraph.leaf = leaf;
     source += paragraph.source.length + 1;
     view += paragraph.viewLength;
     width += paragraph.layoutWidth;
+    lines += paperLines(paragraph.viewLength, paragraph.heading);
   }
   leaf.paragraphs = paragraphs;
   leaf.count = paragraphs.length;
   leaf.source = source;
   leaf.view = view;
   leaf.width = width;
+  leaf.lines = lines;
 }
 
 function fillBranch(branch: TreeNode, children: TreeNode[]): void {
@@ -49,6 +54,7 @@ function fillBranch(branch: TreeNode, children: TreeNode[]): void {
   let source = 0;
   let view = 0;
   let width = 0;
+  let lines = 0;
   for (let k = 0; k < children.length; k++) {
     const child = children[k];
     child.parent = branch;
@@ -56,12 +62,14 @@ function fillBranch(branch: TreeNode, children: TreeNode[]): void {
     source += child.source;
     view += child.view;
     width += child.width;
+    lines += child.lines;
   }
   branch.children = children;
   branch.count = count;
   branch.source = source;
   branch.view = view;
   branch.width = width;
+  branch.lines = lines;
 }
 
 function fill(node: TreeNode, items: Paragraph[] | TreeNode[]): void {
@@ -113,6 +121,10 @@ export class ParagraphTree {
 
   get totalWidth(): number {
     return this.root.width;
+  }
+
+  get totalLines(): number {
+    return this.root.lines;
   }
 
   indexOf(paragraph: Paragraph): number {
@@ -212,12 +224,18 @@ export class ParagraphTree {
     return index + last;
   }
 
-  didResize(paragraph: Paragraph, sourceDelta: number, viewDelta: number): void {
+  didResize(
+    paragraph: Paragraph,
+    sourceDelta: number,
+    viewDelta: number,
+    linesDelta: number,
+  ): void {
     const leaf = paragraph.leaf!;
     if (leaf !== this.foundLeaf) this.foundLeaf = null;
     for (let node: TreeNode | null = leaf; node !== null; node = node.parent) {
       node.source += sourceDelta;
       node.view += viewDelta;
+      node.lines += linesDelta;
     }
   }
 
@@ -286,11 +304,13 @@ export class ParagraphTree {
     const source = sign * (paragraph.source.length + 1);
     const view = sign * paragraph.viewLength;
     const width = sign * paragraph.layoutWidth;
+    const lines = sign * paperLines(paragraph.viewLength, paragraph.heading);
     for (let node: TreeNode | null = leaf; node !== null; node = node.parent) {
       node.count += sign;
       node.source += source;
       node.view += view;
       node.width += width;
+      node.lines += lines;
     }
   }
 

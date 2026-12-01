@@ -1,10 +1,13 @@
 import type { Manuscript } from "../model/manuscript";
+import { paperLines } from "../model/manuscript-paper";
 import type { Paragraph } from "../model/paragraph";
 import { perfSpan } from "../perf";
 import type { Span } from "../aozora/line";
+import { Paper } from "./paper";
 import { fillParagraph, renderParagraph } from "./render";
 
 export const GAP_CLASS = "genko-gap";
+export const SHEET_CLASS = "genko-paper-sheet";
 
 const NEED_PX = 300;
 const EXTEND_PX = 800;
@@ -53,6 +56,12 @@ export class Viewport {
 
   private needsWidths = true;
 
+  private paperFontSize: number | null = null;
+  private paper: Paper | null = null;
+  private sheetLayer: HTMLDivElement | null = null;
+  private readonly sheets: HTMLDivElement[] = [];
+  private shownSheets = "";
+
   constructor(
     private readonly editorElement: HTMLElement,
     private readonly scrollArea: HTMLElement,
@@ -81,6 +90,45 @@ export class Viewport {
   destroy(): void {
     this.paragraphObserver?.disconnect();
     this.areaObserver?.disconnect();
+    this.sheetLayer?.remove();
+  }
+
+  setPaper(fontSize: number | null): void {
+    if (fontSize === this.paperFontSize) return;
+    this.paperFontSize = fontSize;
+    for (const rendered of this.rendered.values()) rendered.paragraph.width = NaN;
+    if (fontSize === null) {
+      this.paper = null;
+      this.sheetLayer?.remove();
+      this.sheetLayer = null;
+      this.sheets.length = 0;
+      this.shownSheets = "";
+    } else if (!this.sheetLayer) {
+      this.sheetLayer = this.scrollArea.createDiv({
+        cls: "genko-paper",
+        attr: { "aria-hidden": "true" },
+      });
+      this.scrollArea.insertBefore(this.sheetLayer, this.editorElement);
+    }
+  }
+
+  private fitPaper(): void {
+    if (this.paperFontSize === null) return;
+    const paper = new Paper(this.paperFontSize, this.viewHeight);
+    const isSame =
+      this.paper?.fontSize === paper.fontSize &&
+      this.paper.top === paper.top &&
+      this.paper.bottom === paper.bottom;
+    if (isSame) return;
+    this.paper = paper;
+    this.shownSheets = "";
+    this.scrollArea.setCssProps(paper.properties());
+  }
+
+  private readPadding(): void {
+    const style = getComputedStyle(this.editorElement);
+    this.padLeft = parseFloat(style.paddingLeft) || 0;
+    this.padRight = parseFloat(style.paddingRight) || 0;
   }
 
   load(manuscript: Manuscript, center: number, half = 50): void {
@@ -89,11 +137,10 @@ export class Viewport {
     this.rendered.clear();
     this.pinned.clear();
     this.anchor = null;
-    const style = getComputedStyle(this.editorElement);
-    this.padLeft = parseFloat(style.paddingLeft) || 0;
-    this.padRight = parseFloat(style.paddingRight) || 0;
     this.viewWidth = this.scrollArea.clientWidth;
     this.viewHeight = this.scrollArea.clientHeight;
+    this.fitPaper();
+    this.readPadding();
     this.needsWidths = true;
     this.setWindow(center - half, center + half);
     this.ensureWidths();
@@ -108,12 +155,26 @@ export class Viewport {
   typesettingChanged(): void {
     const manuscript = this.manuscript;
     if (!manuscript) return;
+    this.fitPaper();
+    this.readPadding();
     for (const paragraph of manuscript.paragraphs)
       if (!this.rendered.has(paragraph.id)) paragraph.width = NaN;
     this.needsWidths = true;
     this.ensureWidths();
     this.layoutGaps();
     this.applyAnchor();
+    this.measureAgain();
+  }
+
+  // On manuscript paper a paragraph can take other lines in an unchanged width, so the observer
+  // is asked anew for every paragraph without a measured width.
+  private measureAgain(): void {
+    if (!this.paper || !this.paragraphObserver) return;
+    for (const { div, paragraph } of this.rendered.values()) {
+      if (!Number.isNaN(paragraph.width)) continue;
+      this.paragraphObserver.unobserve(div);
+      this.paragraphObserver.observe(div);
+    }
   }
 
   divOf(id: number): HTMLDivElement | null {
@@ -158,6 +219,7 @@ export class Viewport {
         this.recordAnchor(left);
       }
       this.writtenScrollLeft = null;
+      this.layoutSheets(manuscript);
       const [needLow, needHigh] = this.windowFor(manuscript, left, NEED_PX);
       const [maxLow, maxHigh] = this.windowFor(manuscript, left, SHRINK_PX);
       const isCovering = this.low <= needLow && this.high >= needHigh;
@@ -229,21 +291,39 @@ export class Viewport {
     }
   }
 
-  private readonly widthOf = (paragraph: Paragraph): number =>
-    Number.isNaN(paragraph.width)
-      ? this.metrics.estimate(paragraph, this.viewHeight)
-      : paragraph.width;
+  private readonly widthOf = (paragraph: Paragraph): number => {
+    if (!Number.isNaN(paragraph.width)) return paragraph.width;
+    return this.paper
+      ? paperLines(paragraph.viewLength, paragraph.heading) * this.paper.line
+      : this.metrics.estimate(paragraph, this.viewHeight);
+  };
 
   private editorWidth(manuscript: Manuscript): number {
-    return Math.max(this.viewWidth, this.padLeft + this.padRight + manuscript.totalWidth());
+    return Math.max(this.viewWidth, this.padLeft + this.padRight + this.contentWidth(manuscript));
+  }
+
+  private contentWidth(manuscript: Manuscript): number {
+    const { paper } = this;
+    if (!paper) return manuscript.totalWidth();
+    return paper.sheetsWidth(paper.pageOf(manuscript.totalWidth()) + 1);
+  }
+
+  private distanceOf(manuscript: Manuscript, index: number): number {
+    const distance = manuscript.widthStartOf(index);
+    return this.paper ? this.paper.toSheet(distance) : distance;
+  }
+
+  private indexAt(manuscript: Manuscript, distance: number): number {
+    const clamped = Math.max(0, distance);
+    return manuscript.paragraphAtWidth(this.paper ? this.paper.toText(clamped) : clamped);
   }
 
   private windowFor(manuscript: Manuscript, left: number, margin: number): [number, number] {
     const rightEdge = this.editorWidth(manuscript) - this.padRight;
     const near = rightEdge - (left + this.viewWidth) - margin;
     const far = rightEdge - left + margin;
-    const low = manuscript.paragraphAtWidth(Math.max(0, near));
-    const high = manuscript.paragraphAtWidth(Math.max(0, far));
+    const low = this.indexAt(manuscript, near);
+    const high = this.indexAt(manuscript, far);
     return [low, Math.max(low, high)];
   }
 
@@ -253,10 +333,10 @@ export class Viewport {
     this.ensureWidths();
     const rightEdge = this.editorWidth(manuscript) - this.padRight;
     const viewRight = left + this.viewWidth;
-    const k = manuscript.paragraphAtWidth(Math.max(0, rightEdge - viewRight));
+    const k = this.indexAt(manuscript, rightEdge - viewRight);
     this.anchor = {
       id: manuscript.paragraphs[k].id,
-      offset: rightEdge - manuscript.widthStartOf(k) - viewRight,
+      offset: rightEdge - this.distanceOf(manuscript, k) - viewRight,
     };
   }
 
@@ -270,7 +350,7 @@ export class Viewport {
       return;
     }
     const rightEdge = this.editorWidth(manuscript) - this.padRight;
-    const left = rightEdge - manuscript.widthStartOf(k) - anchor.offset - this.viewWidth;
+    const left = rightEdge - this.distanceOf(manuscript, k) - anchor.offset - this.viewWidth;
     this.writeScrollLeft(left);
   }
 
@@ -279,6 +359,7 @@ export class Viewport {
     if (this.writtenScrollLeft === target) return;
     this.writtenScrollLeft = target;
     this.scrollArea.scrollLeft = target;
+    if (this.manuscript) this.layoutSheets(this.manuscript);
   }
 
   private didResize(entries: ResizeObserverEntry[]): void {
@@ -291,7 +372,7 @@ export class Viewport {
         const id = this.idOfDiv.get(entry.target);
         const paragraph = id === undefined ? undefined : this.rendered.get(id)?.paragraph;
         if (!paragraph) continue;
-        const width = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.width;
+        const width = this.measuredWidth(entry);
         if (width > 0 && width !== paragraph.width) {
           paragraph.width = width;
           manuscript.setWidth(paragraph, width);
@@ -302,6 +383,16 @@ export class Viewport {
       this.layoutGaps();
       this.applyAnchor();
     });
+  }
+
+  private measuredWidth(entry: ResizeObserverEntry): number {
+    const width = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.width;
+    const { paper } = this;
+    if (!paper || width <= 0) return width;
+    const edge = this.editorElement.getBoundingClientRect().right;
+    const rect = entry.target.getBoundingClientRect();
+    const text = paper.toText(edge - rect.left) - paper.toText(edge - rect.right);
+    return Math.round(text / paper.line) * paper.line;
   }
 
   private wantedIndices(): number[] {
@@ -428,6 +519,7 @@ export class Viewport {
       }
     }
     this.layoutGaps();
+    this.measureAgain();
     this.didRender?.();
   }
 
@@ -484,8 +576,56 @@ export class Viewport {
       const to = Math.min(Number(gap.dataset.to), manuscript.length);
       gap.style.setProperty(
         "--genko-gap-width",
-        `${Math.max(0, manuscript.widthStartOf(to) - manuscript.widthStartOf(from))}px`,
+        `${Math.max(0, this.distanceOf(manuscript, to) - this.distanceOf(manuscript, from))}px`,
       );
+    }
+    this.layoutBands(manuscript);
+    this.layoutSheets(manuscript);
+  }
+
+  private layoutBands(manuscript: Manuscript): void {
+    const { paper } = this;
+    if (!paper || this.renderedIndices.length === 0) return;
+    const pages = new Set<number>();
+    for (const index of this.renderedIndices) {
+      const from = paper.pageOf(manuscript.widthStartOf(index));
+      const to = paper.pageOf(manuscript.widthStartOf(index + 1)) + 1;
+      for (let page = from; page <= to; page++) pages.add(page);
+    }
+    const sorted = [...pages].sort((a, b) => a - b);
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    this.editorElement.setCssProps({
+      "--genko-sheets-width": `${this.contentWidth(manuscript)}px`,
+      "--genko-bands-start": `${first * paper.period}px`,
+      "--genko-bands-size": `${(last - first + 1) * paper.period}px`,
+      "--genko-bands-shape": paper.bandsShape(sorted),
+    });
+  }
+
+  private layoutSheets(manuscript: Manuscript): void {
+    const { paper, sheetLayer } = this;
+    if (!paper || !sheetLayer) return;
+    const width = this.editorWidth(manuscript);
+    const pages = paper.pageOf(manuscript.totalWidth()) + 1;
+    const right = width - this.scrollArea.scrollLeft - this.viewWidth;
+    const first = Math.max(0, Math.floor((right - EXTEND_PX) / paper.period));
+    const last = Math.min(
+      pages - 1,
+      Math.floor((right + this.viewWidth + EXTEND_PX) / paper.period),
+    );
+    const shown = `${first}-${last}/${width}`;
+    if (shown === this.shownSheets) return;
+    this.shownSheets = shown;
+    sheetLayer.setCssProps({ "--genko-sheets-width": `${width}px` });
+    const count = Math.max(0, last - first + 1);
+    while (this.sheets.length < count) this.sheets.push(sheetLayer.createDiv({ cls: SHEET_CLASS }));
+    for (const sheet of this.sheets.splice(count)) sheet.remove();
+    for (let k = 0; k < count; k++) {
+      const page = first + k;
+      const sheet = this.sheets[k];
+      sheet.dataset.page = String(page + 1);
+      sheet.setCssProps({ "--genko-sheet-right": `${page * paper.period}px` });
     }
   }
 }

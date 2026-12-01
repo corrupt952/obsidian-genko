@@ -105,6 +105,7 @@ describe("data.json", () => {
           '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif',
         fontSize: 20,
         lineBreak: "strict",
+        paper: "plain",
       },
       headings: {
         largeFontFamily: "",
