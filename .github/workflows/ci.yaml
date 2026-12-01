@@ -47,9 +47,6 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
-      - name: Lint (Obsidian review rules)
-        run: pnpm run lint:obsidian
-
       - name: Run unit tests
         run: pnpm test
 

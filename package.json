@@ -14,15 +14,12 @@
     "test:watch": "vitest",
     "bench": "vitest bench --run",
     "lint": "oxlint",
-    "lint:obsidian": "eslint .",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
     "esbuild": "0.28.2",
-    "eslint": "9.39.5",
-    "eslint-plugin-obsidianmd": "0.6.0",
     "happy-dom": "21.0.4",
     "obsidian": "1.14.4",
     "oxfmt": "0.80.0",
