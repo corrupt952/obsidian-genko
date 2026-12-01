@@ -1,6 +1,7 @@
 import type { HeadingLevel } from "../aozora/heading";
 import { parseLine, viewText, type LineNode } from "../aozora/line";
 import { mayHoldNotation } from "../aozora/notation";
+import type { TreeNode } from "./paragraph-tree";
 
 export interface Paragraph {
   readonly id: number;
@@ -10,6 +11,8 @@ export interface Paragraph {
   viewLength: number;
   heading: HeadingLevel | null;
   width: number;
+  layoutWidth: number;
+  leaf: TreeNode | null;
   node?: LineNode;
 }
 
@@ -22,6 +25,8 @@ export function makeParagraph(id: number, source: string): Paragraph {
     viewLength: 0,
     heading: null,
     width: NaN,
+    layoutWidth: 0,
+    leaf: null,
   };
   derive(paragraph);
   return paragraph;

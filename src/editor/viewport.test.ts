@@ -88,6 +88,28 @@ describe("Viewport", () => {
     expect(viewport.divOf(2)!.textContent).toBe("段");
   });
 
+  it("keeps the spacers as wide as the paragraphs they stand for", () => {
+    const { manuscript, viewport, editorElement } = setup(100);
+    viewport.load(manuscript, 50, 2);
+    const gapWidths = () =>
+      Array.from(editorElement.querySelectorAll<HTMLElement>(`.${GAP_CLASS}`)).map((gap) =>
+        gap.style.getPropertyValue("--genko-gap-width"),
+      );
+    expect(gapWidths()).toEqual(["480px", "470px"]);
+    manuscript.apply({
+      operations: [
+        { type: "split", id: 10, at: 1, newId: 100 },
+        { type: "removeParagraphs", ids: [80, 81, 82] },
+      ],
+      origin: "input",
+    });
+    viewport.sync();
+    expect(gapWidths()).toEqual(["490px", "440px"]);
+    manuscript.apply({ operations: [{ type: "join", id: 10, nextId: 100 }], origin: "input" });
+    viewport.sync();
+    expect(gapWidths()).toEqual(["480px", "440px"]);
+  });
+
   it("leaves frozen (composing) paragraphs untouched", () => {
     const { manuscript, viewport } = setup(4);
     viewport.load(manuscript, 1, 4);
