@@ -27,17 +27,6 @@ function revealKey(reveal: Span | null): string {
   return reveal ? `${reveal.start}:${reveal.end}` : "";
 }
 
-function addToWidthTree(tree: Float64Array, treeIndex: number, delta: number): void {
-  const n = tree.length - 1;
-  for (let i = treeIndex; i <= n; i += i & -i) tree[i] += delta;
-}
-
-function sumOfWidthTree(tree: Float64Array, count: number): number {
-  let sum = 0;
-  for (let i = count; i > 0; i -= i & -i) sum += tree[i];
-  return sum;
-}
-
 export class Viewport {
   private manuscript: Manuscript | null = null;
   private readonly rendered = new Map<number, Rendered>();
@@ -62,14 +51,6 @@ export class Viewport {
   private readonly paragraphObserver: ResizeObserver | null;
   private readonly areaObserver: ResizeObserver | null;
 
-  // Fenwick tree of paragraph widths: a scroll step and a one-paragraph edit are O(log N).
-  private widthTree = new Float64Array(0);
-  private cachedWidths = new Float64Array(0);
-  private cachedVersions = new Int32Array(0);
-  private totalWidth = 0;
-  private treeHighestPower = 0;
-  private syncedVersion = -1;
-  private syncedStructureVersion = -1;
   private needsWidths = true;
 
   constructor(
@@ -177,12 +158,12 @@ export class Viewport {
         this.recordAnchor(left);
       }
       this.writtenScrollLeft = null;
-      const [needLow, needHigh] = this.windowFor(left, NEED_PX);
-      const [maxLow, maxHigh] = this.windowFor(left, SHRINK_PX);
+      const [needLow, needHigh] = this.windowFor(manuscript, left, NEED_PX);
+      const [maxLow, maxHigh] = this.windowFor(manuscript, left, SHRINK_PX);
       const isCovering = this.low <= needLow && this.high >= needHigh;
       const isTooWide = this.low < maxLow || this.high > maxHigh;
       if (isCovering && !isTooWide) return;
-      const [low, high] = this.windowFor(left, EXTEND_PX);
+      const [low, high] = this.windowFor(manuscript, left, EXTEND_PX);
       this.setWindow(low, high);
       this.reconcile();
       this.applyAnchor();
@@ -240,111 +221,29 @@ export class Viewport {
   private ensureWidths(): void {
     const manuscript = this.manuscript;
     if (!manuscript) return;
-    const paragraphs = manuscript.paragraphs;
-    const n = paragraphs.length;
-    if (
-      !this.needsWidths &&
-      manuscript.structureVersion === this.syncedStructureVersion &&
-      this.cachedWidths.length === n
-    ) {
-      if (manuscript.version === this.syncedVersion) return;
-      if (
-        manuscript.version === this.syncedVersion + 1 &&
-        manuscript.lastEditedAtVersion === manuscript.version
-      ) {
-        const i = manuscript.lastEditedIndex;
-        const paragraph = paragraphs[i];
-        this.updateWidthAt(i, this.widthOf(paragraph), paragraph.version);
-        this.syncedVersion = manuscript.version;
-        return;
-      }
-      for (let i = 0; i < n; i++) {
-        const paragraph = paragraphs[i];
-        if (paragraph.version !== this.cachedVersions[i]) {
-          this.updateWidthAt(i, this.widthOf(paragraph), paragraph.version);
-        }
-      }
-      this.syncedVersion = manuscript.version;
-      return;
-    }
-
-    if (this.widthTree.length !== n + 1) {
-      this.widthTree = new Float64Array(n + 1);
-      this.cachedWidths = new Float64Array(n);
-      this.cachedVersions = new Int32Array(n);
+    if (this.needsWidths) {
+      manuscript.measureAll(this.widthOf);
+      this.needsWidths = false;
     } else {
-      this.widthTree.fill(0);
+      manuscript.measureChanged(this.widthOf);
     }
-    const tree = this.widthTree;
-    let sum = 0;
-    for (let i = 0; i < n; i++) {
-      const paragraph = paragraphs[i];
-      const width = this.widthOf(paragraph);
-      this.cachedWidths[i] = width;
-      this.cachedVersions[i] = paragraph.version;
-      sum += width;
-      const treeIndex = i + 1;
-      tree[treeIndex] += width;
-      const parent = treeIndex + (treeIndex & -treeIndex);
-      if (parent <= n) tree[parent] += tree[treeIndex];
-    }
-    this.totalWidth = sum;
-    let power = 1;
-    while (power * 2 <= n) power *= 2;
-    this.treeHighestPower = n > 0 ? power : 0;
-    this.syncedVersion = manuscript.version;
-    this.syncedStructureVersion = manuscript.structureVersion;
-    this.needsWidths = false;
   }
 
-  private updateWidthAt(index: number, newWidth: number, version: number): void {
-    this.cachedVersions[index] = version;
-    const oldWidth = this.cachedWidths[index];
-    const delta = newWidth - oldWidth;
-    if (delta === 0) return;
-    this.cachedWidths[index] = newWidth;
-    this.totalWidth += delta;
-    addToWidthTree(this.widthTree, index + 1, delta);
-  }
-
-  private prefixAt(index: number): number {
-    if (index <= 0) return 0;
-    if (index >= this.cachedWidths.length) return this.totalWidth;
-    return sumOfWidthTree(this.widthTree, index);
-  }
-
-  private widthOf(paragraph: Paragraph): number {
-    return Number.isNaN(paragraph.width)
+  private readonly widthOf = (paragraph: Paragraph): number =>
+    Number.isNaN(paragraph.width)
       ? this.metrics.estimate(paragraph, this.viewHeight)
       : paragraph.width;
+
+  private editorWidth(manuscript: Manuscript): number {
+    return Math.max(this.viewWidth, this.padLeft + this.padRight + manuscript.totalWidth());
   }
 
-  private editorWidth(): number {
-    return Math.max(this.viewWidth, this.padLeft + this.padRight + this.totalWidth);
-  }
-
-  private indexAtDistance(distance: number): number {
-    const n = this.cachedWidths.length;
-    if (n <= 1 || distance < 0) return 0;
-    const tree = this.widthTree;
-    let index = 0;
-    let accumulated = 0;
-    for (let step = this.treeHighestPower; step > 0; step >>= 1) {
-      const next = index + step;
-      if (next <= n && accumulated + tree[next] <= distance) {
-        index = next;
-        accumulated += tree[next];
-      }
-    }
-    return index < n ? index : n - 1;
-  }
-
-  private windowFor(left: number, margin: number): [number, number] {
-    const rightEdge = this.editorWidth() - this.padRight;
+  private windowFor(manuscript: Manuscript, left: number, margin: number): [number, number] {
+    const rightEdge = this.editorWidth(manuscript) - this.padRight;
     const near = rightEdge - (left + this.viewWidth) - margin;
     const far = rightEdge - left + margin;
-    const low = this.indexAtDistance(Math.max(0, near));
-    const high = this.indexAtDistance(Math.max(0, far));
+    const low = manuscript.paragraphAtWidth(Math.max(0, near));
+    const high = manuscript.paragraphAtWidth(Math.max(0, far));
     return [low, Math.max(low, high)];
   }
 
@@ -352,12 +251,12 @@ export class Viewport {
     const manuscript = this.manuscript;
     if (!manuscript || manuscript.length === 0) return;
     this.ensureWidths();
-    const rightEdge = this.editorWidth() - this.padRight;
+    const rightEdge = this.editorWidth(manuscript) - this.padRight;
     const viewRight = left + this.viewWidth;
-    const k = this.indexAtDistance(Math.max(0, rightEdge - viewRight));
+    const k = manuscript.paragraphAtWidth(Math.max(0, rightEdge - viewRight));
     this.anchor = {
       id: manuscript.paragraphs[k].id,
-      offset: rightEdge - this.prefixAt(k) - viewRight,
+      offset: rightEdge - manuscript.widthStartOf(k) - viewRight,
     };
   }
 
@@ -370,8 +269,8 @@ export class Viewport {
       this.anchor = null;
       return;
     }
-    const rightEdge = this.editorWidth() - this.padRight;
-    const left = rightEdge - this.prefixAt(k) - anchor.offset - this.viewWidth;
+    const rightEdge = this.editorWidth(manuscript) - this.padRight;
+    const left = rightEdge - manuscript.widthStartOf(k) - anchor.offset - this.viewWidth;
     this.writeScrollLeft(left);
   }
 
@@ -395,8 +294,7 @@ export class Viewport {
         const width = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.width;
         if (width > 0 && width !== paragraph.width) {
           paragraph.width = width;
-          const index = manuscript.indexOf(paragraph.id);
-          if (index >= 0) this.updateWidthAt(index, width, paragraph.version);
+          manuscript.setWidth(paragraph, width);
           hasChanged = true;
         }
       }
@@ -586,7 +484,7 @@ export class Viewport {
       const to = Math.min(Number(gap.dataset.to), manuscript.length);
       gap.style.setProperty(
         "--genko-gap-width",
-        `${Math.max(0, this.prefixAt(to) - this.prefixAt(from))}px`,
+        `${Math.max(0, manuscript.widthStartOf(to) - manuscript.widthStartOf(from))}px`,
       );
     }
   }

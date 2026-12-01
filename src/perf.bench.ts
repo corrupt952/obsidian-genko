@@ -149,6 +149,21 @@ describe("3. Model, Outline & Viewport", () => {
     }).run(OPTIONS);
   });
 
+  test("Split + queries in middle of 25000 paras (800k chars)", async ({ bench }) => {
+    const manuscript = Manuscript.load(text25000);
+    const id = manuscript.paragraphs[12500].id;
+    await bench("Manuscript split + totalViewLength + toViewOffset + undo", () => {
+      const newId = manuscript.allocateId();
+      const transaction = manuscript.apply({
+        operations: [{ type: "split", id, at: 1, newId }],
+        origin: "input",
+      });
+      manuscript.totalViewLength();
+      toViewOffset(manuscript, { id: newId, sourceOffset: 0, association: 1 });
+      manuscript.apply({ operations: transaction.inverse, origin: "undo" });
+    }).run(OPTIONS);
+  });
+
   let step = 0;
   test("Virtual scroll step (25000 paras / 800k chars)", async ({ bench }) => {
     await bench("Viewport.didScroll (25000 paras)", () => {
@@ -187,6 +202,16 @@ describe("4. Render & Read-back Hot Path", () => {
         "input",
       );
       editEnvironment.editor.undo();
+    }).run(OPTIONS);
+  });
+
+  test("Full Editor paragraph split + undo (middle of 25000 paras)", async ({ bench }) => {
+    const { editor } = makeEditorEnvironment(text25000);
+    const id = editor.manuscript.paragraphs[12500].id;
+    await bench("GenkoEditor.run split + undo (25000 paras)", () => {
+      const newId = editor.manuscript.allocateId();
+      editor.run([{ type: "split", id, at: 1, newId }], "input");
+      editor.undo();
     }).run(OPTIONS);
   });
 

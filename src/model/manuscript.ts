@@ -1,6 +1,7 @@
 import type { HeadingLevel } from "../aozora/heading";
 import type { AppliedOperation, ModelPosition, ModelSelection, Operation } from "./operations";
 import { makeParagraph, setSource, type Paragraph } from "./paragraph";
+import { ParagraphTree } from "./paragraph-tree";
 
 export type Origin = "input" | "ime" | "paste" | "cut" | "command" | "undo" | "redo" | "external";
 
@@ -36,55 +37,18 @@ export interface ModelHeading {
 
 export class ModelError extends Error {}
 
-function addToTree(tree: Int32Array, treeIndex: number, delta: number): void {
-  const n = tree.length - 1;
-  for (let i = treeIndex; i <= n; i += i & -i) tree[i] += delta;
-}
-
-function sumOfTree(tree: Int32Array, count: number): number {
-  let sum = 0;
-  for (let i = count; i > 0; i -= i & -i) sum += tree[i];
-  return sum;
-}
-
 export class Manuscript {
   readonly paragraphs: Paragraph[];
   private nextId: number;
-
-  // id to index in O(1); entries from indexDirtyFrom on are repaired by the next lookup.
-  private readonly idToIndex = new Map<number, number>();
-  private indexDirtyFrom: number;
-
-  private totalSource = 0;
-  private totalView = 0;
-
-  // Fenwick trees of source.length + 1 and viewLength: prefix sums, offset lookups and text edits
-  // are O(log N). Structural operations invalidate them, and the next use rebuilds them in O(N).
-  private sourceTree = new Int32Array(0);
-  private viewTree = new Int32Array(0);
-  private treeHighestPower = 0;
-  private isTreeValid = false;
-
-  version = 0;
-  structureVersion = 0;
-  lastEditedIndex = -1;
-  lastEditedAtVersion = -1;
+  private readonly byId = new Map<number, Paragraph>();
+  private tree: ParagraphTree;
+  private readonly unmeasured = new Set<Paragraph>();
 
   private constructor(paragraphs: Paragraph[]) {
     this.paragraphs = paragraphs;
-    const n = paragraphs.length;
-    this.nextId = n;
-    let sourceTotal = 0;
-    let viewTotal = 0;
-    for (let i = 0; i < n; i++) {
-      const paragraph = paragraphs[i];
-      this.idToIndex.set(paragraph.id, i);
-      sourceTotal += paragraph.source.length + 1;
-      viewTotal += paragraph.viewLength;
-    }
-    this.indexDirtyFrom = n;
-    this.totalSource = sourceTotal;
-    this.totalView = viewTotal;
+    this.nextId = paragraphs.length;
+    for (let i = 0; i < paragraphs.length; i++) this.byId.set(paragraphs[i].id, paragraphs[i]);
+    this.tree = new ParagraphTree(paragraphs);
   }
 
   static load(text: string): Manuscript {
@@ -107,19 +71,12 @@ export class Manuscript {
   }
 
   indexOf(id: number): number {
-    const n = this.paragraphs.length;
-    if (this.indexDirtyFrom < n) {
-      for (let k = this.indexDirtyFrom; k < n; k++) {
-        this.idToIndex.set(this.paragraphs[k].id, k);
-      }
-      this.indexDirtyFrom = n;
-    }
-    return this.idToIndex.get(id) ?? -1;
+    const paragraph = this.byId.get(id);
+    return paragraph === undefined ? -1 : this.tree.indexOf(paragraph);
   }
 
   paragraphById(id: number): Paragraph | undefined {
-    const i = this.indexOf(id);
-    return i >= 0 ? this.paragraphs[i] : undefined;
+    return this.byId.get(id);
   }
 
   sliceSource(from: number, to: number): string {
@@ -135,100 +92,72 @@ export class Manuscript {
     return text.slice(from - base, to - base);
   }
 
-  private ensureTrees(): void {
-    if (this.isTreeValid) return;
-    const n = this.paragraphs.length;
-    if (this.sourceTree.length !== n + 1) {
-      this.sourceTree = new Int32Array(n + 1);
-      this.viewTree = new Int32Array(n + 1);
-    } else {
-      this.sourceTree.fill(0);
-      this.viewTree.fill(0);
-    }
-    const sourceTree = this.sourceTree;
-    const viewTree = this.viewTree;
-    for (let i = 1; i <= n; i++) {
-      const paragraph = this.paragraphs[i - 1];
-      sourceTree[i] += paragraph.source.length + 1;
-      viewTree[i] += paragraph.viewLength;
-      const parent = i + (i & -i);
-      if (parent <= n) {
-        sourceTree[parent] += sourceTree[i];
-        viewTree[parent] += viewTree[i];
-      }
-    }
-    let power = 1;
-    while (power * 2 <= n) power *= 2;
-    this.treeHighestPower = n > 0 ? power : 0;
-    this.isTreeValid = true;
-  }
-
   sourceStartOf(index: number): number {
     if (index <= 0) return 0;
-    if (index >= this.paragraphs.length) return this.totalSource;
-    this.ensureTrees();
-    return sumOfTree(this.sourceTree, index);
+    if (index >= this.paragraphs.length) return this.tree.totalSource;
+    return this.tree.sourceStartOf(this.paragraphs[index]);
   }
 
   viewStartOf(index: number): number {
     if (index <= 0) return 0;
-    if (index >= this.paragraphs.length) return this.totalView;
-    this.ensureTrees();
-    return sumOfTree(this.viewTree, index);
+    if (index >= this.paragraphs.length) return this.tree.totalView;
+    return this.tree.viewStartOf(this.paragraphs[index]);
+  }
+
+  widthStartOf(index: number): number {
+    if (index <= 0) return 0;
+    if (index >= this.paragraphs.length) return this.tree.totalWidth;
+    return this.tree.widthStartOf(this.paragraphs[index]);
   }
 
   totalViewLength(): number {
-    return this.totalView;
+    return this.tree.totalView;
+  }
+
+  totalWidth(): number {
+    return this.tree.totalWidth;
   }
 
   get sourceLength(): number {
-    return this.totalSource - 1;
+    return this.tree.totalSource - 1;
   }
 
   paragraphAtSource(offset: number): number {
     const n = this.paragraphs.length;
     if (n <= 1 || offset < 0) return 0;
-    if (offset >= this.totalSource - 1) return n - 1;
-    this.ensureTrees();
-    const sourceTree = this.sourceTree;
-    let index = 0;
-    let accumulated = 0;
-    for (let step = this.treeHighestPower; step > 0; step >>= 1) {
-      const next = index + step;
-      if (next <= n && accumulated + sourceTree[next] <= offset) {
-        index = next;
-        accumulated += sourceTree[next];
-      }
-    }
-    return index < n ? index : n - 1;
+    if (offset >= this.sourceLength) return n - 1;
+    return this.tree.indexAtSource(offset);
   }
 
   paragraphAtView(offset: number, includesEnd = false): number {
     const n = this.paragraphs.length;
     if (n <= 1 || offset < 0 || (includesEnd && offset === 0)) return 0;
-    if (includesEnd ? offset > this.totalView : offset >= this.totalView) return n - 1;
-    this.ensureTrees();
-    const viewTree = this.viewTree;
-    let index = 0;
-    let accumulated = 0;
-    if (includesEnd) {
-      for (let step = this.treeHighestPower; step > 0; step >>= 1) {
-        const next = index + step;
-        if (next <= n && accumulated + viewTree[next] < offset) {
-          index = next;
-          accumulated += viewTree[next];
-        }
-      }
-    } else {
-      for (let step = this.treeHighestPower; step > 0; step >>= 1) {
-        const next = index + step;
-        if (next <= n && accumulated + viewTree[next] <= offset) {
-          index = next;
-          accumulated += viewTree[next];
-        }
-      }
-    }
-    return index < n ? index : n - 1;
+    const total = this.tree.totalView;
+    if (includesEnd ? offset > total : offset >= total) return n - 1;
+    return this.tree.indexAtView(offset, includesEnd);
+  }
+
+  paragraphAtWidth(distance: number): number {
+    if (this.paragraphs.length <= 1 || distance < 0) return 0;
+    return this.tree.indexAtWidth(distance);
+  }
+
+  setWidth(paragraph: Paragraph, width: number): void {
+    if (paragraph.leaf !== null) this.tree.setWidth(paragraph, width);
+  }
+
+  // O(M log N) for the M paragraphs edited or added since the last call.
+  measureChanged(widthOf: (paragraph: Paragraph) => number): void {
+    if (this.unmeasured.size === 0) return;
+    for (const paragraph of this.unmeasured) this.tree.setWidth(paragraph, widthOf(paragraph));
+    this.unmeasured.clear();
+  }
+
+  measureAll(widthOf: (paragraph: Paragraph) => number): void {
+    const paragraphs = this.paragraphs;
+    for (let i = 0; i < paragraphs.length; i++) paragraphs[i].layoutWidth = widthOf(paragraphs[i]);
+    this.tree.didMeasureAll();
+    this.unmeasured.clear();
   }
 
   headings(): ModelHeading[] {
@@ -275,8 +204,7 @@ export class Manuscript {
   } {
     switch (operation.type) {
       case "replaceText": {
-        const i = this.requireIndex(operation.id);
-        const paragraph = this.paragraphs[i];
+        const paragraph = this.requireParagraph(operation.id);
         if (
           !(
             0 <= operation.from &&
@@ -289,27 +217,14 @@ export class Manuscript {
           );
         }
         requireNoNewline(operation.insert);
-        const oldSourceLength = paragraph.source.length;
-        const oldViewLength = paragraph.viewLength;
-        const start = this.sourceStartOf(i);
+        const start = this.tree.sourceStartOf(paragraph);
         const removed = paragraph.source.slice(operation.from, operation.to);
-        setSource(
+        this.rewrite(
           paragraph,
           paragraph.source.slice(0, operation.from) +
             operation.insert +
             paragraph.source.slice(operation.to),
         );
-        const sourceDelta = paragraph.source.length - oldSourceLength;
-        const viewDelta = paragraph.viewLength - oldViewLength;
-        this.totalSource += sourceDelta;
-        this.totalView += viewDelta;
-        if (this.isTreeValid) {
-          if (sourceDelta !== 0) addToTree(this.sourceTree, i + 1, sourceDelta);
-          if (viewDelta !== 0) addToTree(this.viewTree, i + 1, viewDelta);
-        }
-        this.version++;
-        this.lastEditedIndex = i;
-        this.lastEditedAtVersion = this.version;
         return {
           applied: { operation },
           inverse: {
@@ -333,20 +248,10 @@ export class Manuscript {
           throw new ModelError(`split: offset ${operation.at} outside paragraph ${operation.id}`);
         }
         this.requireUnused(operation.newId);
-        const oldSourcePlus = paragraph.source.length + 1;
-        const oldView = paragraph.viewLength;
-        const start = this.sourceStartOf(i);
+        const start = this.tree.sourceStartOf(paragraph);
         const tail = paragraph.source.slice(operation.at);
-        setSource(paragraph, paragraph.source.slice(0, operation.at));
-        const nextParagraph = makeParagraph(operation.newId, tail);
-        this.paragraphs.splice(i + 1, 0, nextParagraph);
-        this.indexDirtyFrom = Math.min(this.indexDirtyFrom, i + 1);
-        this.totalSource +=
-          paragraph.source.length + 1 + (nextParagraph.source.length + 1) - oldSourcePlus;
-        this.totalView += paragraph.viewLength + nextParagraph.viewLength - oldView;
-        this.isTreeValid = false;
-        this.version++;
-        this.structureVersion++;
+        this.rewrite(paragraph, paragraph.source.slice(0, operation.at));
+        this.insertAt(i + 1, [makeParagraph(operation.newId, tail)]);
         return {
           applied: { operation },
           inverse: { type: "join", id: operation.id, nextId: operation.newId },
@@ -362,19 +267,10 @@ export class Manuscript {
           );
         }
         const paragraph = this.paragraphs[i];
-        const oldSourcePair = paragraph.source.length + 1 + (nextParagraph.source.length + 1);
-        const oldViewPair = paragraph.viewLength + nextParagraph.viewLength;
-        const start = this.sourceStartOf(i);
+        const start = this.tree.sourceStartOf(paragraph);
         const joinedAt = paragraph.source.length;
-        setSource(paragraph, paragraph.source + nextParagraph.source);
-        this.paragraphs.splice(i + 1, 1);
-        this.idToIndex.delete(operation.nextId);
-        this.indexDirtyFrom = Math.min(this.indexDirtyFrom, i + 1);
-        this.totalSource += paragraph.source.length + 1 - oldSourcePair;
-        this.totalView += paragraph.viewLength - oldViewPair;
-        this.isTreeValid = false;
-        this.version++;
-        this.structureVersion++;
+        this.removeAt(i + 1, 1);
+        this.rewrite(paragraph, paragraph.source + nextParagraph.source);
         return {
           applied: { operation, joinedAt },
           inverse: { type: "split", id: operation.id, at: joinedAt, newId: operation.nextId },
@@ -399,22 +295,10 @@ export class Manuscript {
           const end = this.sourceStartOf(at) - 1;
           change = { from: end, to: end, insert: "\n" + joined };
         }
-        const newParagraphs: Paragraph[] = [];
-        let addedSource = 0;
-        let addedView = 0;
-        for (let k = 0; k < operation.items.length; k++) {
-          const paragraph = makeParagraph(operation.items[k].id, operation.items[k].source);
-          newParagraphs.push(paragraph);
-          addedSource += paragraph.source.length + 1;
-          addedView += paragraph.viewLength;
-        }
-        this.paragraphs.splice(at, 0, ...newParagraphs);
-        this.indexDirtyFrom = Math.min(this.indexDirtyFrom, at);
-        this.totalSource += addedSource;
-        this.totalView += addedView;
-        this.isTreeValid = false;
-        this.version++;
-        this.structureVersion++;
+        this.insertAt(
+          at,
+          operation.items.map((item) => makeParagraph(item.id, item.source)),
+        );
         return {
           applied: { operation },
           inverse: { type: "removeParagraphs", ids: operation.items.map((item) => item.id) },
@@ -434,14 +318,9 @@ export class Manuscript {
           throw new ModelError("removeParagraphs: the document must keep a paragraph");
         }
         const items: { id: number; source: string }[] = [];
-        let removedSource = 0;
-        let removedView = 0;
         for (let k = first; k <= last; k++) {
           const paragraph = this.paragraphs[k];
           items.push({ id: paragraph.id, source: paragraph.source });
-          removedSource += paragraph.source.length + 1;
-          removedView += paragraph.viewLength;
-          this.idToIndex.delete(paragraph.id);
         }
         const previous = first > 0 ? this.paragraphs[first - 1] : null;
         const next = last + 1 < this.paragraphs.length ? this.paragraphs[last + 1] : null;
@@ -451,13 +330,7 @@ export class Manuscript {
         const change = next
           ? { from: this.sourceStartOf(first), to: this.sourceStartOf(last + 1), insert: "" }
           : { from: this.sourceStartOf(first) - 1, to: this.sourceLength, insert: "" };
-        this.paragraphs.splice(first, operation.ids.length);
-        this.indexDirtyFrom = Math.min(this.indexDirtyFrom, first);
-        this.totalSource -= removedSource;
-        this.totalView -= removedView;
-        this.isTreeValid = false;
-        this.version++;
-        this.structureVersion++;
+        this.removeAt(first, operation.ids.length);
         return {
           applied: { operation, landing },
           inverse: { type: "insertParagraphs", afterId: previous ? previous.id : null, items },
@@ -467,14 +340,56 @@ export class Manuscript {
     }
   }
 
+  private rewrite(paragraph: Paragraph, source: string): void {
+    const oldSourceLength = paragraph.source.length;
+    const oldViewLength = paragraph.viewLength;
+    setSource(paragraph, source);
+    this.unmeasured.add(paragraph);
+    const sourceDelta = source.length - oldSourceLength;
+    const viewDelta = paragraph.viewLength - oldViewLength;
+    if (sourceDelta !== 0 || viewDelta !== 0)
+      this.tree.didResize(paragraph, sourceDelta, viewDelta);
+  }
+
+  private insertAt(index: number, added: Paragraph[]): void {
+    const isMostlyNew = added.length > this.paragraphs.length;
+    let previous = index > 0 ? this.paragraphs[index - 1] : null;
+    this.paragraphs.splice(index, 0, ...added);
+    for (let k = 0; k < added.length; k++) {
+      const paragraph = added[k];
+      this.byId.set(paragraph.id, paragraph);
+      this.unmeasured.add(paragraph);
+      if (!isMostlyNew) this.tree.insertAfter(previous, paragraph);
+      previous = paragraph;
+    }
+    if (isMostlyNew) this.tree = new ParagraphTree(this.paragraphs);
+  }
+
+  private removeAt(index: number, count: number): void {
+    const removed = this.paragraphs.splice(index, count);
+    const isMostlyRemoved = count > this.paragraphs.length;
+    for (let k = 0; k < count; k++) {
+      const paragraph = removed[k];
+      this.byId.delete(paragraph.id);
+      this.unmeasured.delete(paragraph);
+      if (isMostlyRemoved) paragraph.leaf = null;
+      else this.tree.remove(paragraph);
+    }
+    if (isMostlyRemoved) this.tree = new ParagraphTree(this.paragraphs);
+  }
+
+  private requireParagraph(id: number): Paragraph {
+    const paragraph = this.byId.get(id);
+    if (paragraph === undefined) throw new ModelError(`no paragraph ${id}`);
+    return paragraph;
+  }
+
   private requireIndex(id: number): number {
-    const i = this.indexOf(id);
-    if (i < 0) throw new ModelError(`no paragraph ${id}`);
-    return i;
+    return this.tree.indexOf(this.requireParagraph(id));
   }
 
   private requireUnused(id: number): void {
-    if (this.indexOf(id) >= 0) throw new ModelError(`id ${id} is in use`);
+    if (this.byId.has(id)) throw new ModelError(`id ${id} is in use`);
     if (id >= this.nextId) this.nextId = id + 1;
   }
 }
