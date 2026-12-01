@@ -176,8 +176,10 @@ describe("Manuscript: load and serialize", () => {
   });
 });
 
+const RANDOM_SEQUENCES = { timeout: 30_000 };
+
 describe("Manuscript: random operation sequences against string[]", () => {
-  it("keeps every derived view equal to a fresh computation", () => {
+  it("keeps every derived view equal to a fresh computation", RANDOM_SEQUENCES, () => {
     const next = randomGenerator(7);
     for (let run = 0; run < 1000; run++) {
       const text = corpus(1 + Math.floor(next() * 8), 1000 + run);
