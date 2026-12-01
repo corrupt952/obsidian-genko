@@ -39,7 +39,7 @@ import { GAP_CLASS, Viewport, type ViewportMetrics } from "./viewport";
 import { SelectionBridge, type DomPosition } from "./selection";
 import { CommitQueue } from "./commit-queue";
 import { RevealController, sameReveal, type Revealed } from "./reveal";
-import { typesettingProperties, type Typesetting } from "./typesetting";
+import { typesettingProperties, type HeadingTypesetting, type Typesetting } from "./typesetting";
 
 export interface EditorHost {
   persist(change: Change): void;
@@ -49,6 +49,7 @@ export type EditorEvent = "manuscript" | "selection" | "rendered";
 
 export interface EditorOptions {
   typesetting: Typesetting;
+  headings: HeadingTypesetting;
   reveal: Record<"ruby" | "tcy" | "bouten", boolean>;
   inputRules: InputRuleSettings;
 }
@@ -244,7 +245,7 @@ export class GenkoEditor {
   }
 
   setOptions(options: EditorOptions): void {
-    this.element.setCssProps(typesettingProperties(options.typesetting));
+    this.element.setCssProps(typesettingProperties(options.typesetting, options.headings));
     this.viewport.typesettingChanged();
     this.setRevealKinds(options.reveal);
     this.setInputRules(options.inputRules);

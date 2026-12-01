@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from "vitest";
 import { GenkoEditor, type EditorEvent, type EditorOptions } from "./genko-editor";
-import { HEADING_SHAPE } from "./typesetting";
+import { DEFAULT_HEADINGS, HEADING_SHAPE } from "./typesetting";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -35,6 +35,7 @@ function appendOperation(editor: GenkoEditor, text: string) {
 
 const OPTIONS: EditorOptions = {
   typesetting: { fontFamily: "serif", fontSize: 20, lineBreak: "strict" },
+  headings: DEFAULT_HEADINGS,
   reveal: { ruby: true, tcy: true, bouten: true },
   inputRules: {
     fullWidthSpace: false,
@@ -136,19 +137,26 @@ describe("setOptions", () => {
     }).toEqual({ size: "20px", family: "serif", lineBreak: "strict" });
   });
 
-  it("writes heading scale, lines and indent from the typesetting constants", () => {
+  it("writes heading fonts and scales from the options, lines and indents from the constants", () => {
     const editor = setup();
 
-    editor.setOptions(OPTIONS);
+    editor.setOptions({
+      ...OPTIONS,
+      headings: { ...DEFAULT_HEADINGS, midFontFamily: "Klee", midScale: 2.2 },
+    });
 
     const style = editor.element.style;
-    for (const [level, shape] of Object.entries(HEADING_SHAPE)) {
-      expect([
-        style.getPropertyValue(`--genko-heading-${level}-scale`),
-        style.getPropertyValue(`--genko-heading-${level}-lines`),
-        style.getPropertyValue(`--genko-heading-${level}-indent`),
-      ]).toEqual([String(shape.scale), String(shape.lines), String(shape.indent)]);
-    }
+    const found = (Object.keys(HEADING_SHAPE) as (keyof typeof HEADING_SHAPE)[]).map((level) => [
+      style.getPropertyValue(`--genko-heading-${level}-font-family`),
+      style.getPropertyValue(`--genko-heading-${level}-scale`),
+      style.getPropertyValue(`--genko-heading-${level}-lines`),
+      style.getPropertyValue(`--genko-heading-${level}-indent`),
+    ]);
+    expect(found).toEqual([
+      ["serif", "1.5", "4", "3"],
+      ["Klee", "2.2", "3", "5"],
+      ["serif", "1.1", "2", "7"],
+    ]);
   });
 
   it("changing options does not change the document", () => {

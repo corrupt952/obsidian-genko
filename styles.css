@@ -88,18 +88,21 @@
 }
 
 .genko-sheet > .genko-p[data-heading="large"] {
+  --genko-heading-font: var(--genko-heading-large-font-family);
   --genko-scale: var(--genko-heading-large-scale);
   --genko-indent: var(--genko-heading-large-indent);
   --genko-lines: var(--genko-heading-large-lines);
 }
 
 .genko-sheet > .genko-p[data-heading="mid"] {
+  --genko-heading-font: var(--genko-heading-mid-font-family);
   --genko-scale: var(--genko-heading-mid-scale);
   --genko-indent: var(--genko-heading-mid-indent);
   --genko-lines: var(--genko-heading-mid-lines);
 }
 
 .genko-sheet > .genko-p[data-heading="small"] {
+  --genko-heading-font: var(--genko-heading-small-font-family);
   --genko-scale: var(--genko-heading-small-scale);
   --genko-indent: var(--genko-heading-small-indent);
   --genko-lines: var(--genko-heading-small-lines);
@@ -107,6 +110,7 @@
 
 .genko-sheet > .genko-p[data-heading] {
   padding-inline-start: calc(var(--genko-font-size) * var(--genko-indent));
+  font-family: var(--genko-heading-font);
   font-size: calc(1em * var(--genko-scale));
   font-weight: bold;
   line-height: calc(var(--genko-font-size) * var(--genko-line-height) * var(--genko-lines));

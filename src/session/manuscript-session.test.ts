@@ -435,6 +435,7 @@ describe("open, save, switch, close", () => {
     const setOptions = vi.spyOn(editor, "setOptions");
     const settings = {
       typesetting: { ...DEFAULT_SETTINGS.typesetting, fontSize: 26 },
+      headings: DEFAULT_SETTINGS.headings,
       inputRules: { ...DEFAULT_SETTINGS.inputRules, fullWidthSpace: false },
       reveal: { ...DEFAULT_SETTINGS.reveal, ruby: false },
     };

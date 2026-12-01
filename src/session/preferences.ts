@@ -1,4 +1,5 @@
 import type { EditorOptions } from "../editor/genko-editor";
+import { DEFAULT_HEADINGS, type HeadingTypesetting } from "../editor/typesetting";
 
 export interface StorageSettings {
   maxCarets: number;
@@ -14,6 +15,7 @@ export const DEFAULT_SETTINGS: GenkoSettings = {
     fontSize: 20,
     lineBreak: "strict",
   },
+  headings: DEFAULT_HEADINGS,
   inputRules: {
     fullWidthSpace: true,
     indentOnType: true,
@@ -36,6 +38,18 @@ export function sanitizeMaxCarets(value: unknown): number {
   return Math.floor(value);
 }
 
+function sanitizeHeadings(saved: unknown): HeadingTypesetting {
+  const values = group(DEFAULT_SETTINGS.headings, saved);
+  for (const level of ["large", "mid", "small"] as const) {
+    if (typeof values[`${level}FontFamily`] !== "string")
+      values[`${level}FontFamily`] = DEFAULT_SETTINGS.headings[`${level}FontFamily`];
+    const scale: unknown = values[`${level}Scale`];
+    if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0)
+      values[`${level}Scale`] = DEFAULT_SETTINGS.headings[`${level}Scale`];
+  }
+  return values;
+}
+
 export function readStored(raw: unknown): StoredData {
   const data = isRecord(raw) ? raw : {};
   const saved = isRecord(data.settings) ? data.settings : {};
@@ -49,6 +63,7 @@ export function readStored(raw: unknown): StoredData {
   return {
     settings: {
       typesetting: group(DEFAULT_SETTINGS.typesetting, saved.typesetting),
+      headings: sanitizeHeadings(saved.headings),
       inputRules: group(DEFAULT_SETTINGS.inputRules, saved.inputRules),
       reveal: group(DEFAULT_SETTINGS.reveal, saved.reveal),
       storage: { maxCarets },
