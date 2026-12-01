@@ -1,5 +1,6 @@
 import type { EditorHost, EditorOptions, GenkoEditor } from "../editor/genko-editor";
 import type { ModelHeading } from "../model/manuscript";
+import type { PaperLength } from "../model/manuscript-paper";
 import { annotate, removeNotation, toggleHeading, type Notation } from "../model/edits";
 import type { HeadingLevel } from "../aozora/heading";
 import { perfSpan } from "../perf";
@@ -71,10 +72,14 @@ export class ManuscriptSession {
     for (const listener of this.listeners) listener(event);
   }
 
-  counts(): { count: number; selected: number | null } | null {
+  counts(): { count: number; selected: number | null; paper: PaperLength } | null {
     if (!this.file) return null;
     const selected = this.editor.selectionCharacterCount();
-    return { count: this.editor.characterCount(), selected: selected > 0 ? selected : null };
+    return {
+      count: this.editor.characterCount(),
+      selected: selected > 0 ? selected : null,
+      paper: this.editor.manuscript.paperLength(),
+    };
   }
 
   headings(): ModelHeading[] {

@@ -96,6 +96,16 @@ describe("the settings screen", () => {
     ]);
   });
 
+  it("offers plain and manuscript paper", () => {
+    const { tab } = setup();
+    const paper = controls(tab).get("typesetting.paper")?.control;
+    expect(paper?.type).toBe("dropdown");
+    expect(Object.keys((paper as { options: Record<string, string> }).options)).toEqual([
+      "plain",
+      "manuscript",
+    ]);
+  });
+
   it("uses a text box for the font of each heading level and a slider for its size", () => {
     const { tab } = setup();
     const controlItems = controls(tab);

@@ -246,6 +246,9 @@ export class GenkoEditor {
 
   setOptions(options: EditorOptions): void {
     this.element.setCssProps(typesettingProperties(options.typesetting, options.headings));
+    this.element.dataset.paper = options.typesetting.paper;
+    const { paper, fontSize } = options.typesetting;
+    this.withoutObserver(() => this.viewport.setPaper(paper === "manuscript" ? fontSize : null));
     this.viewport.typesettingChanged();
     this.setRevealKinds(options.reveal);
     this.setInputRules(options.inputRules);

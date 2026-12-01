@@ -36,6 +36,18 @@ export class GenkoSettingTab extends PluginSettingTab {
             control: { type: "slider", key: "typesetting.fontSize", min: 12, max: 40, step: 1 },
           },
           {
+            name: "Paper",
+            desc: "What the text is written on. Manuscript paper has 20 lines of 20 characters to a sheet, and headings take their place in the cells",
+            control: {
+              type: "dropdown",
+              key: "typesetting.paper",
+              options: {
+                plain: "Plain",
+                manuscript: "Manuscript paper (20 × 20)",
+              },
+            },
+          },
+          {
             name: "Line breaking",
             desc: "How strictly characters are kept from starting a line (CSS line-break)",
             control: {

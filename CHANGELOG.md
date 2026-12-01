@@ -19,4 +19,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Font and size settings for each heading level
 - Search and replace across the whole manuscript
 - Outline of the headings in the right sidebar
-- Character count in the status bar
+- Character count in the status bar, with the length in manuscript pages of 20 × 20 characters
+- Manuscript paper of 20 × 20 characters in the vertical view

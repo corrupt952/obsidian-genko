@@ -1,12 +1,16 @@
 import type { HeadingLevel } from "../aozora/heading";
+import { HEADING_INDENT } from "../model/manuscript-paper";
 import type { Paragraph } from "../model/paragraph";
 
 export type LineBreak = "strict" | "normal" | "loose" | "anywhere";
+
+export type PaperKind = "plain" | "manuscript";
 
 export interface Typesetting {
   fontFamily: string;
   fontSize: number;
   lineBreak: LineBreak;
+  paper: PaperKind;
 }
 
 export type HeadingTypesetting = Record<`${HeadingLevel}FontFamily`, string> &
@@ -17,9 +21,9 @@ export const LINE_HEIGHT = 2;
 export const PAGE_PADDING_PX = 32;
 
 export const HEADING_SHAPE: Record<HeadingLevel, { lines: number; indent: number }> = {
-  large: { lines: 4, indent: 3 },
-  mid: { lines: 3, indent: 5 },
-  small: { lines: 2, indent: 7 },
+  large: { lines: 4, indent: HEADING_INDENT.large },
+  mid: { lines: 3, indent: HEADING_INDENT.mid },
+  small: { lines: 2, indent: HEADING_INDENT.small },
 };
 
 export const DEFAULT_HEADINGS: HeadingTypesetting = {

@@ -6,6 +6,9 @@
   --genko-faint: var(--text-faint);
   --genko-line: var(--background-modifier-border);
   --genko-accent: var(--interactive-accent);
+  --genko-desk: var(--background-secondary);
+  --genko-paper-color: color-mix(in srgb, var(--genko-ground) 94%, #d9c36a);
+  --genko-rule: color-mix(in srgb, #8f9a3c 88%, var(--genko-ink));
   --genko-ui: var(--font-ui-small);
 }
 
@@ -36,6 +39,84 @@
   word-break: break-all;
   writing-mode: vertical-rl;
   text-orientation: mixed;
+}
+
+.genko-desk:has(> .genko-paper) {
+  position: relative;
+  overflow-y: auto;
+  background: var(--genko-desk);
+}
+
+.genko-paper,
+.genko-sheet[data-paper="manuscript"] {
+  top: max(0px, (100% - var(--genko-sheet-height)) / 2);
+  width: var(--genko-sheets-width);
+  height: var(--genko-sheet-height);
+}
+
+.genko-paper {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.genko-paper-sheet {
+  position: absolute;
+  top: 0;
+  right: var(--genko-sheet-right);
+  width: var(--genko-sheet-width);
+  height: 100%;
+  background: var(--genko-paper-color);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--genko-ink) 7%, transparent),
+    0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.genko-paper-sheet::before {
+  position: absolute;
+  top: var(--genko-paper-top);
+  right: var(--genko-paper-side);
+  width: var(--genko-frame-width);
+  height: var(--genko-frame-height);
+  background: var(--genko-rule);
+  content: "";
+  mask: var(--genko-ruling) no-repeat;
+}
+
+.genko-paper-sheet::after {
+  position: absolute;
+  top: calc(var(--genko-paper-top) + var(--genko-cell) * 4.3);
+  right: 0;
+  left: 0;
+  color: var(--genko-rule);
+  content: attr(data-page);
+  font-family: var(--genko-font-family);
+  font-size: calc(var(--genko-cell) * 0.4);
+  line-height: 1;
+  text-align: center;
+}
+
+.genko-sheet[data-paper="manuscript"] {
+  --genko-slack: calc(var(--genko-cell) - var(--genko-paper-font-size));
+  position: relative;
+  padding: var(--genko-paper-top) 0 0;
+  font-size: var(--genko-paper-font-size);
+  font-kerning: none;
+  letter-spacing: var(--genko-slack);
+  line-height: var(--genko-paper-line);
+  text-spacing-trim: space-all;
+  white-space: break-spaces;
+}
+
+.genko-sheet[data-paper="manuscript"]::before {
+  float: left;
+  block-size: var(--genko-bands-size);
+  inline-size: var(--genko-frame-height);
+  margin-block-start: var(--genko-bands-start);
+  content: "";
+  pointer-events: none;
+  shape-outside: var(--genko-bands-shape);
 }
 
 .genko-sheet > .genko-p {
@@ -114,6 +195,36 @@
   font-size: calc(1em * var(--genko-scale));
   font-weight: bold;
   line-height: calc(var(--genko-font-size) * var(--genko-line-height) * var(--genko-lines));
+}
+
+.genko-sheet[data-paper="manuscript"] > .genko-p {
+  position: relative;
+  top: calc(var(--genko-slack) / 2);
+  inline-size: var(--genko-frame-height);
+  min-block-size: var(--genko-paper-line);
+}
+
+.genko-sheet[data-paper="manuscript"] > .genko-p:has(> br:only-child)::before {
+  display: inline-block;
+  inline-size: 1px;
+  content: "";
+}
+
+.genko-sheet[data-paper="manuscript"] > .genko-p[data-heading] {
+  padding-inline-start: calc(var(--genko-cell) * var(--genko-indent));
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+.genko-sheet[data-paper="manuscript"] .genko-tcy {
+  margin-inline-end: var(--genko-slack);
+  letter-spacing: normal;
+}
+
+.genko-sheet[data-paper="manuscript"] .genko-ruby[data-reading]::after {
+  left: calc(100% + var(--genko-slack) / 2);
+  letter-spacing: normal;
 }
 
 .genko-find {

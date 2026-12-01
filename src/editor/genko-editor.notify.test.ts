@@ -34,7 +34,7 @@ function appendOperation(editor: GenkoEditor, text: string) {
 }
 
 const OPTIONS: EditorOptions = {
-  typesetting: { fontFamily: "serif", fontSize: 20, lineBreak: "strict" },
+  typesetting: { fontFamily: "serif", fontSize: 20, lineBreak: "strict", paper: "plain" },
   headings: DEFAULT_HEADINGS,
   reveal: { ruby: true, tcy: true, bouten: true },
   inputRules: {
@@ -157,6 +157,15 @@ describe("setOptions", () => {
       ["Klee", "2.2", "3", "5"],
       ["serif", "1.1", "2", "7"],
     ]);
+  });
+
+  it("marks the sheet with the paper of the options", () => {
+    const editor = setup();
+    const papers = (["manuscript", "plain"] as const).map((paper) => {
+      editor.setOptions({ ...OPTIONS, typesetting: { ...OPTIONS.typesetting, paper } });
+      return editor.element.dataset.paper;
+    });
+    expect(papers).toEqual(["manuscript", "plain"]);
   });
 
   it("changing options does not change the document", () => {

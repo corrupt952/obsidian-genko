@@ -34,7 +34,7 @@ describe("typesetting constants", () => {
 describe("typesettingProperties", () => {
   it("turns the settings and the typesetting constants into CSS custom properties", () => {
     const properties = typesettingProperties(
-      { fontFamily: "serif", fontSize: 20, lineBreak: "strict" },
+      { fontFamily: "serif", fontSize: 20, lineBreak: "strict", paper: "plain" },
       DEFAULT_HEADINGS,
     );
 
@@ -61,7 +61,7 @@ describe("typesettingProperties", () => {
 
   it("gives each heading level its own font and scale, and the font of the text to a blank one", () => {
     const properties = typesettingProperties(
-      { fontFamily: "serif", fontSize: 20, lineBreak: "strict" },
+      { fontFamily: "serif", fontSize: 20, lineBreak: "strict", paper: "plain" },
       {
         largeFontFamily: "'Hiragino Sans', sans-serif",
         largeScale: 2.4,
@@ -91,7 +91,7 @@ describe("styles.css", () => {
   it("reads every typesetting custom property", () => {
     const properties = Object.keys(
       typesettingProperties(
-        { fontFamily: "serif", fontSize: 20, lineBreak: "normal" },
+        { fontFamily: "serif", fontSize: 20, lineBreak: "normal", paper: "plain" },
         DEFAULT_HEADINGS,
       ),
     );

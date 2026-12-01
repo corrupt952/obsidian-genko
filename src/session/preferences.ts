@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: GenkoSettings = {
     fontFamily: '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif',
     fontSize: 20,
     lineBreak: "strict",
+    paper: "plain",
   },
   headings: DEFAULT_HEADINGS,
   inputRules: {
