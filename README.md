@@ -1,5 +1,8 @@
 # Genko
 
+> [!IMPORTANT]
+> **Genko is not maintained.** No further development, fixes or support are planned, and the repository is kept for reference. You are welcome to fork it under the [MIT License](LICENSE).
+
 [![CI](https://github.com/corrupt952/obsidian-genko/actions/workflows/ci.yaml/badge.svg)](https://github.com/corrupt952/obsidian-genko/actions/workflows/ci.yaml)
 
 A vertical writing editor for Japanese manuscripts in Obsidian. Genko opens plain `.txt` files in the [Aozora Bunko](https://www.aozora.gr.jp/) notation, shows ruby, tate-chu-yoko, emphasis marks and headings as typeset text, and keeps the file as you wrote it.
