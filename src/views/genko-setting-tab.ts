@@ -3,6 +3,8 @@ import type { PluginDataStore } from "../session/ports";
 import type { PluginState } from "../session/plugin-state";
 import { DEFAULT_SETTINGS, type GenkoSettings } from "../session/preferences";
 
+const HEADING_SCALE = { min: 1, max: 3, step: 0.1 };
+
 export class GenkoSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -30,7 +32,7 @@ export class GenkoSettingTab extends PluginSettingTab {
           },
           {
             name: "Font size",
-            desc: "Size of the text in px. Headings are larger in proportion to it",
+            desc: "Size of the text in px. Headings are sized in proportion to it",
             control: { type: "slider", key: "typesetting.fontSize", min: 12, max: 40, step: 1 },
           },
           {
@@ -46,6 +48,54 @@ export class GenkoSettingTab extends PluginSettingTab {
                 anywhere: "Anywhere (no restriction)",
               },
             },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: "Headings",
+        items: [
+          {
+            name: "Large heading font",
+            desc: "Fonts of large headings, as a CSS font-family list. Empty uses the font of the text",
+            control: {
+              type: "text",
+              key: "headings.largeFontFamily",
+              placeholder: "Same as the text",
+            },
+          },
+          {
+            name: "Large heading size",
+            desc: "Size of large headings, as a multiple of the font size",
+            control: { type: "slider", key: "headings.largeScale", ...HEADING_SCALE },
+          },
+          {
+            name: "Mid heading font",
+            desc: "Fonts of mid headings, as a CSS font-family list. Empty uses the font of the text",
+            control: {
+              type: "text",
+              key: "headings.midFontFamily",
+              placeholder: "Same as the text",
+            },
+          },
+          {
+            name: "Mid heading size",
+            desc: "Size of mid headings, as a multiple of the font size",
+            control: { type: "slider", key: "headings.midScale", ...HEADING_SCALE },
+          },
+          {
+            name: "Small heading font",
+            desc: "Fonts of small headings, as a CSS font-family list. Empty uses the font of the text",
+            control: {
+              type: "text",
+              key: "headings.smallFontFamily",
+              placeholder: "Same as the text",
+            },
+          },
+          {
+            name: "Small heading size",
+            desc: "Size of small headings, as a multiple of the font size",
+            control: { type: "slider", key: "headings.smallScale", ...HEADING_SCALE },
           },
         ],
       },

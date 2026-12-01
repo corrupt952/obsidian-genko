@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - In-place editing of notation while the caret is inside it, configurable per kind
 - Typing helpers for full-width spaces and paragraph indents
 - Line breaking (kinsoku) setting
+- Font and size settings for each heading level
 - Search and replace across the whole manuscript
 - Outline of the headings in the right sidebar
 - Character count in the status bar

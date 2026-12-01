@@ -16,7 +16,7 @@ vi.mock("obsidian", async (importOriginal) => ({
   },
 }));
 
-const GROUPS = ["typesetting", "inputRules", "reveal", "storage"] as const;
+const GROUPS = ["typesetting", "headings", "inputRules", "reveal", "storage"] as const;
 
 function setup() {
   const store = new FakeDataStore();
@@ -96,6 +96,20 @@ describe("the settings screen", () => {
     ]);
   });
 
+  it("uses a text box for the font of each heading level and a slider for its size", () => {
+    const { tab } = setup();
+    const controlItems = controls(tab);
+    for (const level of ["large", "mid", "small"]) {
+      expect(controlItems.get(`headings.${level}FontFamily`)?.control.type).toBe("text");
+      expect(controlItems.get(`headings.${level}Scale`)?.control).toMatchObject({
+        type: "slider",
+        min: 1,
+        max: 3,
+        step: 0.1,
+      });
+    }
+  });
+
   it("uses a toggle for every typing rule and every kind of reveal", () => {
     const { tab } = setup();
     const controlItems = controls(tab);
@@ -133,6 +147,7 @@ describe("the settings screen", () => {
     const { tab, state } = setup();
     state.setSettings({
       typesetting: { ...DEFAULT_SETTINGS.typesetting, fontSize: 31 },
+      headings: { ...DEFAULT_SETTINGS.headings, midScale: 1.8 },
       inputRules: { ...DEFAULT_SETTINGS.inputRules, unindentBracket: false },
       reveal: { ...DEFAULT_SETTINGS.reveal, bouten: false },
       storage: { maxCarets: 120 },

@@ -99,8 +99,10 @@ export class ManuscriptView extends FileView implements CommandView {
           scrollArea,
           host,
           {
-            estimate: (paragraph, height) =>
-              estimateWidth(paragraph, height, state.settings.typesetting.fontSize),
+            estimate: (paragraph, height) => {
+              const { typesetting, headings } = state.settings;
+              return estimateWidth(paragraph, height, typesetting.fontSize, headings);
+            },
           },
           Platform.isMacOS,
         ),

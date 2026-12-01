@@ -69,7 +69,7 @@ The notation commands are also in the right-click menu of the vertical view. Rub
 | `第一節［＃「第一節」は中見出し］` | Mid heading: 1.3×, 5 characters down, 3 lines |
 | `はじめに［＃「はじめに」は小見出し］` | Small heading: 1.1×, 7 characters down, 2 lines |
 
-A heading is a whole line: the text before the annotation must be exactly the annotated text. Closing a ruby with an empty reading (`｜漢字《》`) leaves the caret between `《` and `》` for the reading.
+The heading sizes are the defaults; they can be changed in the settings. A heading is a whole line: the text before the annotation must be exactly the annotated text. Closing a ruby with an empty reading (`｜漢字《》`) leaves the caret between `《` and `》` for the reading.
 
 Notation Genko does not read is shown as typed and kept in the file:
 
@@ -93,6 +93,8 @@ A replacement that covers only part of a ruby, tate-chu-yoko or emphasis mark re
 | Typesetting | Font family (CSS `font-family`) | Hiragino Mincho ProN, Yu Mincho, Noto Serif JP, Noto Serif CJK JP, serif |
 | Typesetting | Font size (px) | 20 |
 | Typesetting | Line breaking (CSS `line-break`: strict, normal, loose, anywhere) | Strict |
+| Headings | Font of large, mid and small headings (CSS `font-family`; empty uses the font of the text) | Empty |
+| Headings | Size of large, mid and small headings, as a multiple of the font size (1 to 3) | 1.5, 1.3, 1.1 |
 | Typing helpers | Type full-width spaces: a typed half-width space becomes a full-width space | On |
 | Typing helpers | Indent new paragraphs: the first character of a paragraph is indented by one full-width space | On |
 | Typing helpers | Carry the indent over: a paragraph started with Enter begins with the previous one's leading spaces | On |

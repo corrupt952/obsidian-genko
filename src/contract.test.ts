@@ -106,6 +106,14 @@ describe("data.json", () => {
         fontSize: 20,
         lineBreak: "strict",
       },
+      headings: {
+        largeFontFamily: "",
+        largeScale: 1.5,
+        midFontFamily: "",
+        midScale: 1.3,
+        smallFontFamily: "",
+        smallScale: 1.1,
+      },
       inputRules: {
         fullWidthSpace: true,
         indentOnType: true,
@@ -121,6 +129,7 @@ describe("data.json", () => {
     const stored = toStored(DEFAULT_SETTINGS, { "a.txt": 3 });
     expect(Object.keys(stored).sort()).toEqual(["caretSrcOffsets", "settings"]);
     expect(Object.keys(stored.settings).sort()).toEqual([
+      "headings",
       "inputRules",
       "reveal",
       "storage",
@@ -137,6 +146,7 @@ describe("data.json", () => {
   it("is read back as written", () => {
     const settings: GenkoSettings = {
       typesetting: { ...DEFAULT_SETTINGS.typesetting, fontSize: 30, lineBreak: "loose" },
+      headings: { ...DEFAULT_SETTINGS.headings, largeFontFamily: "Klee", smallScale: 1.4 },
       inputRules: { ...DEFAULT_SETTINGS.inputRules, carryIndent: false },
       reveal: { ...DEFAULT_SETTINGS.reveal, tcy: false },
       storage: { maxCarets: 250 },
@@ -153,11 +163,31 @@ describe("data.json", () => {
     expect(readStored(raw)).toEqual({
       settings: {
         typesetting: { ...DEFAULT_SETTINGS.typesetting, fontSize: 18 },
+        headings: DEFAULT_SETTINGS.headings,
         inputRules: DEFAULT_SETTINGS.inputRules,
         reveal: { ...DEFAULT_SETTINGS.reveal, ruby: false },
         storage: DEFAULT_SETTINGS.storage,
       },
       caretSrcOffsets: { "b.txt": 7 },
+    });
+  });
+
+  it("puts the defaults in place of heading values it cannot use", () => {
+    const raw = {
+      settings: {
+        headings: {
+          largeFontFamily: null,
+          largeScale: "2",
+          midFontFamily: "Klee",
+          midScale: 0,
+          smallScale: 1.6,
+        },
+      },
+    };
+    expect(readStored(raw).settings.headings).toEqual({
+      ...DEFAULT_SETTINGS.headings,
+      midFontFamily: "Klee",
+      smallScale: 1.6,
     });
   });
 
@@ -187,10 +217,12 @@ describe("data.json", () => {
   it("never hands out the defaults themselves", () => {
     const { settings } = readStored(null);
     settings.typesetting.fontSize = 99;
+    settings.headings.largeScale = 9;
     settings.inputRules.carryIndent = false;
     settings.reveal.ruby = false;
     settings.storage.maxCarets = 10;
     expect(DEFAULT_SETTINGS.typesetting.fontSize).toBe(20);
+    expect(DEFAULT_SETTINGS.headings.largeScale).toBe(1.5);
     expect(DEFAULT_SETTINGS.inputRules.carryIndent).toBe(true);
     expect(DEFAULT_SETTINGS.reveal.ruby).toBe(true);
     expect(DEFAULT_SETTINGS.storage.maxCarets).toBe(500);
