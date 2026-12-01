@@ -22,7 +22,7 @@
     "@types/node": "24.19.2",
     "esbuild": "0.28.2",
     "eslint": "9.39.5",
-    "eslint-plugin-obsidianmd": "0.4.2",
+    "eslint-plugin-obsidianmd": "0.6.0",
     "globals": "17.14.0",
     "happy-dom": "20.14.5",
     "obsidian": "1.14.4",
