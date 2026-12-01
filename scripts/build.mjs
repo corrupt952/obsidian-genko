@@ -1,31 +1,28 @@
-import esbuild from "esbuild";
 import process from "process";
+import { build } from "vite";
 
-const banner = `/* Genko: bundled by esbuild. The source is in the plugin's GitHub repository. */\n`;
+const banner = `/* Genko: bundled by vite. The source is in the plugin's GitHub repository. */`;
 
 const mode = process.argv[2];
 const isProduction = mode === "production";
 const isPerf = mode === "perf";
 
-const context = await esbuild.context({
-  banner: {
-    js: banner,
-  },
-  entryPoints: ["src/genko-plugin.ts"],
-  bundle: true,
-  external: ["obsidian"],
-  format: "cjs",
-  target: "es2018",
-  logLevel: "info",
-  sourcemap: isProduction ? false : "inline",
-  treeShaking: true,
+await build({
+  configFile: false,
+  publicDir: false,
   define: { GENKO_PERF: isPerf ? "true" : "false" },
-  outfile: isPerf ? "build/perf/main.js" : "main.js",
+  build: {
+    target: "es2018",
+    minify: false,
+    sourcemap: isProduction ? false : "inline",
+    reportCompressedSize: false,
+    outDir: isPerf ? "build/perf" : ".",
+    emptyOutDir: false,
+    lib: { entry: "src/genko-plugin.ts", formats: ["cjs"], fileName: () => "main.js" },
+    rolldownOptions: {
+      external: ["obsidian"],
+      output: { banner, exports: "default" },
+    },
+    watch: isProduction || isPerf ? null : {},
+  },
 });
-
-if (isProduction || isPerf) {
-  await context.rebuild();
-  process.exit(0);
-} else {
-  await context.watch();
-}
