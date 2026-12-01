@@ -1,0 +1,10 @@
+{
+	"id": "genko",
+	"name": "Genko",
+	"version": "0.1.0",
+	"minAppVersion": "1.13.0",
+	"description": "Vertical writing editor for Aozora-format .txt manuscripts.",
+	"author": "corrupt952",
+	"authorUrl": "https://github.com/corrupt952",
+	"isDesktopOnly": true
+}

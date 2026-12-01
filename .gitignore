@@ -1,0 +1,11 @@
+.claude/settings.local.json
+.antigravitycli/
+CLAUDE.md
+docs/
+node_modules/
+
+# Build output: main.js ships only as a release asset
+main.js
+build/
+dist/
+genko-*.zip

@@ -1,0 +1,112 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {},
+  "env": {
+    "builtin": true,
+    "browser": true
+  },
+  "ignorePatterns": ["main.js"],
+  "overrides": [
+    {
+      "files": ["src/aozora/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "obsidian",
+                "message": "The notation layer depends on nothing."
+              }
+            ],
+            "patterns": [
+              {
+                "message": "The notation layer depends on nothing.",
+                "regex": "^\\.\\./"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/model/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "obsidian",
+                "message": "The model layer uses only the notation layer."
+              }
+            ],
+            "patterns": [
+              {
+                "message": "The model layer uses only the notation layer.",
+                "regex": "^\\.\\./(editor|session|views|adapters|test|commands|genko-plugin|perf|identifiers)(/|$)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/editor/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "obsidian",
+                "message": "Only the Obsidian layer imports obsidian."
+              }
+            ],
+            "patterns": [
+              {
+                "message": "The editor layer uses only the model and notation layers.",
+                "regex": "^\\.\\./(session|views|adapters|test|commands|genko-plugin|identifiers)(/|$)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/session/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "obsidian",
+                "message": "Only the Obsidian layer imports obsidian."
+              }
+            ],
+            "patterns": [
+              {
+                "message": "The session layer uses only the layers below it.",
+                "regex": "^\\.\\./(views|adapters|test|commands|genko-plugin)(/|$)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.bench.ts"],
+      "rules": {
+        "no-irregular-whitespace": "off",
+        "no-restricted-imports": "off",
+        "vitest/valid-title": "off",
+        "vitest/expect-expect": "off"
+      }
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+.genko-view,
+.genko-outline {
+  --genko-ground: var(--background-primary);
+  --genko-ink: var(--text-normal);
+  --genko-muted: var(--text-muted);
+  --genko-faint: var(--text-faint);
+  --genko-line: var(--background-modifier-border);
+  --genko-accent: var(--interactive-accent);
+  --genko-ui: var(--font-ui-small);
+}
+
+.genko-view {
+  position: relative;
+  height: 100%;
+}
+
+.genko-desk {
+  height: 100%;
+  overflow: auto hidden;
+  overflow-anchor: none;
+}
+
+.genko-sheet {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  height: 100%;
+  padding: var(--genko-page-padding);
+  outline: none;
+  cursor: text;
+  font-family: var(--genko-font-family);
+  font-size: var(--genko-font-size);
+  line-height: var(--genko-line-height);
+  line-break: var(--genko-line-break);
+  white-space: pre-wrap;
+  word-break: break-all;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.genko-sheet > .genko-p {
+  min-block-size: calc(1em * var(--genko-line-height));
+}
+
+.genko-sheet > .genko-gap {
+  width: var(--genko-gap-width, 0);
+  pointer-events: none;
+  user-select: none;
+}
+
+.genko-sheet .genko-tcy {
+  text-combine-upright: all;
+}
+
+.genko-sheet .genko-bouten {
+  text-emphasis: sesame;
+  text-emphasis-position: over right;
+}
+
+.genko-sheet .genko-ruby[data-reading] {
+  position: relative;
+  display: inline;
+  line-height: inherit;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.genko-sheet .genko-ruby[data-reading]::after {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  z-index: 1;
+  transform: translateY(-50%);
+  content: attr(data-reading);
+  font-size: 0.5em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.genko-sheet .genko-ruby[data-reading=""]::after {
+  display: none;
+}
+
+.genko-sheet .genko-reveal {
+  color: var(--genko-muted);
+}
+
+.genko-sheet > .genko-p[data-heading="large"] {
+  --genko-scale: var(--genko-heading-large-scale);
+  --genko-indent: var(--genko-heading-large-indent);
+  --genko-lines: var(--genko-heading-large-lines);
+}
+
+.genko-sheet > .genko-p[data-heading="mid"] {
+  --genko-scale: var(--genko-heading-mid-scale);
+  --genko-indent: var(--genko-heading-mid-indent);
+  --genko-lines: var(--genko-heading-mid-lines);
+}
+
+.genko-sheet > .genko-p[data-heading="small"] {
+  --genko-scale: var(--genko-heading-small-scale);
+  --genko-indent: var(--genko-heading-small-indent);
+  --genko-lines: var(--genko-heading-small-lines);
+}
+
+.genko-sheet > .genko-p[data-heading] {
+  padding-inline-start: calc(var(--genko-font-size) * var(--genko-indent));
+  font-size: calc(1em * var(--genko-scale));
+  font-weight: bold;
+  line-height: calc(var(--genko-font-size) * var(--genko-line-height) * var(--genko-lines));
+}
+
+.genko-find {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 100;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.5em;
+  max-width: 100%;
+  padding: 0.75em 1em;
+  border-bottom: 1px solid var(--genko-line);
+  background: var(--genko-ground);
+  color: var(--genko-ink);
+  font-size: var(--genko-ui);
+}
+
+.genko-find-row {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+}
+
+.genko-find-replace:not(.genko-find-replacing) {
+  display: none;
+}
+
+.genko-find .genko-find-field {
+  flex: 1 1 16em;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--genko-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.genko-find .genko-find-field:focus {
+  border-bottom-color: var(--genko-accent);
+  box-shadow: none;
+}
+
+.genko-find-count {
+  min-width: 5em;
+  color: var(--genko-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.genko-find-none .genko-find-count {
+  color: var(--text-error);
+}
+
+.genko-find .genko-find-mark,
+.genko-find .genko-find-word {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 0.25em;
+  background: none;
+  box-shadow: none;
+  color: var(--genko-muted);
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.genko-find .genko-find-mark:hover,
+.genko-find .genko-find-word:hover {
+  color: var(--genko-ink);
+}
+
+.genko-find .genko-find-mark:focus-visible,
+.genko-find .genko-find-word:focus-visible {
+  outline: 1px solid var(--genko-accent);
+}
+
+::highlight(genko-find-match) {
+  background-color: var(--text-highlight-bg);
+}
+
+::highlight(genko-find-current) {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.genko-outline {
+  padding: 0.25em 0;
+}
+
+.genko-outline-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genko-outline-row {
+  padding: 0.25em 1em;
+  color: var(--genko-ink);
+  font-size: var(--genko-ui);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+
+.genko-outline-mid {
+  padding-inline-start: 2em;
+}
+
+.genko-outline-small {
+  padding-inline-start: 3em;
+  color: var(--genko-muted);
+}
+
+.genko-outline-row:hover {
+  color: var(--genko-ink);
+}
+
+.genko-outline-none {
+  padding: 0.5em 1em;
+  color: var(--genko-faint);
+  font-size: var(--genko-ui);
+}
+
+.genko-count-mark {
+  translate: 0 1px;
+}
