@@ -111,13 +111,12 @@ Obsidian does not index `.txt` files for search, backlinks or tags.
 ## Development
 
 ```sh
-pnpm run dev            # watch and rebuild main.js
-pnpm test               # vitest
-pnpm run bench          # vitest bench
-pnpm run lint           # oxlint
-pnpm run lint:obsidian  # ESLint with eslint-plugin-obsidianmd (Obsidian review rules)
-pnpm run fmt            # oxfmt
-pnpm run build          # type check and production build of main.js
+pnpm run dev    # watch and rebuild main.js
+pnpm test       # vitest
+pnpm run bench  # vitest bench
+pnpm run lint   # oxlint
+pnpm run fmt    # oxfmt
+pnpm run build  # type check and production build of main.js
 ```
 
 [mise](https://mise.jdx.dev) provides node and pnpm. [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) runs the checks on every push and pull request to `main`. `main.js` is build output and is not committed.
